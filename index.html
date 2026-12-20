@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Player</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font:17px system-ui,sans-serif}
+#wrap,#end{position:fixed;inset:0}
+#wrap iframe{width:100%;height:100%;border:0}
+#end{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#end b{font-size:26px}
+button{font:inherit;font-weight:600;padding:12px 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="p"></div></div>
+<div id="end"><b>That's the end.</b><span>Close this tab to rate it in your Watch deck.</span><button id="again">Watch again</button></div>
+<script>
+const id=new URLSearchParams(location.search).get('v')||'';
+const wrap=document.getElementById('wrap'),end=document.getElementById('end');
+let player;
+if(!/^[\w-]{11}$/.test(id)){wrap.textContent='No video chosen.';}
+else{
+  window.onYouTubeIframeAPIReady=function(){
+    player=new YT.Player('p',{
+      host:'https://www.youtube-nocookie.com',videoId:id,width:'100%',height:'100%',
+      playerVars:{autoplay:1,rel:0,playsinline:1,origin:location.origin},
+      events:{onStateChange:e=>{if(e.data===YT.PlayerState.ENDED){wrap.style.visibility='hidden';end.style.display='flex';}}}
+    });
+  };
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
+}
+document.getElementById('again').onclick=()=>{end.style.display='none';wrap.style.visibility='visible';if(player){player.seekTo(0);player.playVideo();}};
+</script>
+</body>
+</html>
