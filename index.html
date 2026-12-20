@@ -11,14 +11,15 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:17px system-ui,sa
 #wrap iframe{width:100%;height:100%;border:0}
 #end{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
 #end b{font-size:26px}
-button{font:inherit;font-weight:600;padding:12px 22px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}
+button{font:inherit;font-size:22px;font-weight:700;padding:18px 36px;border-radius:999px;border:0;background:#e6261f;color:#fff;cursor:pointer}
+#again{color:#bbb}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="p"></div></div>
-<div id="end"><b>That's the end.</b><span>Close this tab to rate it in your Watch deck.</span><button id="again">Watch again</button></div>
+<div id="end"><b>That's the end.</b><button id="back">Back to my deck</button><a href="#" id="again">Watch again</a></div>
 <script>
-const id=new URLSearchParams(location.search).get('v')||'';
+const q=new URLSearchParams(location.search),id=q.get('v')||'',back=q.get('back')||'';
 const wrap=document.getElementById('wrap'),end=document.getElementById('end');
 let player;
 if(!/^[\w-]{11}$/.test(id)){wrap.textContent='No video chosen.';}
@@ -32,7 +33,8 @@ else{
   };
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
 }
-document.getElementById('again').onclick=()=>{end.style.display='none';wrap.style.visibility='visible';if(player){player.seekTo(0);player.playVideo();}};
+document.getElementById('again').onclick=e=>{e.preventDefault();end.style.display='none';wrap.style.visibility='visible';if(player){player.seekTo(0);player.playVideo();}};
+document.getElementById('back').onclick=()=>{window.close();setTimeout(()=>{if(/^https:\/\/claude\.ai\//.test(back))location.href=back;else history.back();},300);};
 </script>
 </body>
 </html>
