@@ -12,23 +12,32 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font:17px system-ui,sa
 #end{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
 #end b{font-size:26px}
 button{font:inherit;font-size:22px;font-weight:700;padding:18px 36px;border-radius:999px;border:0;background:#e6261f;color:#fff;cursor:pointer}
-#again,#win{color:#bbb}
+#again,#win,#over{color:#bbb}
 #start{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#000}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="p"></div></div>
-<div id="start"><button id="go">&#9654; Play full screen</button><a href="#" id="win">Play in a window</a></div>
+<div id="start"><button id="go">&#9654; Play full screen</button><a href="#" id="win">Play in a window</a><a href="#" id="over" hidden>Start from the beginning</a></div>
 <div id="end"><b>That's the end.</b><button id="back">Back to my deck</button><a href="#" id="again">Watch again</a></div>
 <script>
 const q=new URLSearchParams(location.search),id=q.get('v')||'',back=q.get('back')||'';
 const wrap=document.getElementById('wrap'),end=document.getElementById('end'),start=document.getElementById('start');
-let player;
+let player,resumeAt=0;
+const KEY='pos:'+id;
+const getPos=()=>{try{return Number(localStorage.getItem(KEY))||0}catch(e){return 0}};
+const setPos=t=>{try{if(t>5)localStorage.setItem(KEY,String(Math.floor(t)));else localStorage.removeItem(KEY)}catch(e){}};
+const clearPos=()=>{try{localStorage.removeItem(KEY)}catch(e){}};
+const mmss=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+function savePos(){try{if(player&&player.getCurrentTime&&player.getPlayerState&&player.getPlayerState()!==YT.PlayerState.ENDED)setPos(player.getCurrentTime())}catch(e){}}
+setInterval(savePos,3000);
+addEventListener('pagehide',savePos);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)savePos()});
 function finish(){
   const fs=document.fullscreenElement||document.webkitFullscreenElement;
   if(fs){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
   try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
-  wrap.style.visibility='hidden';end.style.display='flex';
+  clearPos();wrap.style.visibility='hidden';end.style.display='flex';
 }
 if(!/^[\w-]{11}$/.test(id)){wrap.textContent='No video chosen.';}
 else{
@@ -36,7 +45,7 @@ else{
     player=new YT.Player('p',{
       videoId:id,width:'100%',height:'100%',
       playerVars:{autoplay:0,rel:0,playsinline:1,origin:location.origin},
-      events:{onReady:()=>{start.style.display='flex'},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)finish();}}
+      events:{onReady:()=>{resumeAt=getPos();if(resumeAt>5){document.getElementById('go').textContent='\u25B6 Resume from '+mmss(resumeAt);document.getElementById('over').hidden=false}start.style.display='flex'},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)finish();}}
     });
   };
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);
@@ -44,9 +53,10 @@ else{
 function begin(full){start.style.display='none';
   if(full){const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
     if(rq){try{Promise.resolve(rq.call(el)).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}}
-  if(player)player.playVideo();}
+  if(player){if(resumeAt>5)player.seekTo(resumeAt,true);player.playVideo();}}
 document.getElementById('go').onclick=()=>begin(true);
 document.getElementById('win').onclick=e=>{e.preventDefault();begin(false)};
+document.getElementById('over').onclick=e=>{e.preventDefault();resumeAt=0;clearPos();begin(true)};
 document.getElementById('again').onclick=e=>{e.preventDefault();end.style.display='none';wrap.style.visibility='visible';if(player){player.seekTo(0);player.playVideo();}};
 document.getElementById('back').onclick=()=>{window.close();setTimeout(()=>{if(/^https:\/\/claude\.ai\//.test(back))location.href=back;else history.back();},300);};
 </script>
