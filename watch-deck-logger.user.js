@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Watch deck logger
 // @namespace    thesockmonster2.watch-deck
-// @version      1.1
+// @version      1.2
 // @description  Remembers YouTube videos you watch in this browser, and what your YouTube history page shows, and hands the list to your Watch deck next time you open it.
 // @match        https://www.youtube.com/*
 // @match        https://m.youtube.com/*
@@ -52,20 +52,41 @@
       if (!/^\/feed\/history\/?$/.test(location.pathname)) return;
       const list = load(), seen = new Set(list.map(x => x.id + '|' + x.at.slice(0, 10)));
       let added = 0;
+      const isJunk = t => !t || /^\d+(:\d\d)+$/.test(t) || /\b(views?|watched|ago)\b/i.test(t) || /^[\d.,]+[kmb]?\s/i.test(t) || /^(live|new|now playing|shorts?)$/i.test(t);
+      const groups = new Map();
       document.querySelectorAll('a[href*="/watch?v="]').forEach(a => {
         const m = a.getAttribute('href').match(/[?&]v=([\w-]{11})/);
         if (!m) return;
-        const item = a.closest('ytd-video-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer, yt-lockup-view-model, ytd-rich-item-renderer') || a.parentElement;
+        if (!groups.has(m[1])) groups.set(m[1], []);
+        groups.get(m[1]).push(a);
+      });
+      const common = els => {   // smallest element holding all of this video's links
+        let c = els[0].parentElement;
+        while (c && !els.every(e => c.contains(e))) c = c.parentElement;
+        if (els.length === 1) for (let i = 0; i < 3 && c && c.parentElement && c.innerText.split('\n').filter(Boolean).length < 2; i++) c = c.parentElement;
+        return c || els[0];
+      };
+      groups.forEach((links, id) => {
+        const a = links[0];
         const section = a.closest('ytd-item-section-renderer, ytm-item-section-renderer, [class*="item-section"]');
         const head = section && section.querySelector('#title, h2, .item-section-header, [class*="section-header"], [class*="header"] h3');
         const day = dayOf(head && head.textContent);
         if (!day) return;
         const at = day.toISOString();
-        if (seen.has(m[1] + '|' + at.slice(0, 10))) return;
-        const t = (a.getAttribute('title') || (item.querySelector('#video-title, h3, [class*="headline"]') || a).textContent || '').trim();
-        const ch = item.querySelector('a[href^="/@"], a[href^="/channel/"], ytd-channel-name, [class*="byline"]');
-        list.push({ id: m[1], at, title: t.slice(0, 200), creator: ch ? ch.textContent.trim().split('\n')[0].slice(0, 100) : '', src: 'history' });
-        seen.add(m[1] + '|' + at.slice(0, 10)); added++;
+        if (seen.has(id + '|' + at.slice(0, 10))) return;
+        const item = common(links);
+        const lines = (item.innerText || '').split(/\n|\s[·•]\s/).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const cands = [
+          ...links.map(l => l.getAttribute('title')),
+          ...[...item.querySelectorAll('#video-title, h3, h4, [class*="headline"], [class*="title"]')].map(e => e.textContent),
+          ...lines
+        ].map(t => (t || '').replace(/\s+/g, ' ').trim());
+        const title = cands.find(t => !isJunk(t) && t.length > 2) || '';
+        const chEl = item.querySelector('a[href^="/@"], a[href^="/channel/"], ytd-channel-name, [class*="byline"] span, [class*="byline"]');
+        const chTxt = chEl ? chEl.textContent.replace(/\s+/g, ' ').trim() : '';
+        const creator = (!isJunk(chTxt) && chTxt !== title && chTxt.length < 80 ? chTxt : lines.find(t => t !== title && !isJunk(t) && t.length < 80)) || '';
+        list.push({ id, at, title: title.slice(0, 200), creator: creator.slice(0, 100), src: 'history' });
+        seen.add(id + '|' + at.slice(0, 10)); added++;
       });
       if (added) store(list);
     };
